@@ -5,3 +5,5 @@ build/
 .vercel/
 *.log
 .DS_Store
+
+demo-video/
