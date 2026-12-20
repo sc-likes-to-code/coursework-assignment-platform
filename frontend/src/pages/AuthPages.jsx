@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CheckCircle2, Circle, Clock3, Eye, EyeOff, GraduationCap } from 'lucide-react';
+import { CheckCircle2, Circle, Clock3, Eye, EyeOff } from 'lucide-react';
+import { Logo } from '../components/Logo';
 import { useAuth } from '../context/AuthContext';
 import { ErrorMessage } from '../components/ui';
 import { homeFor } from '../components/RouteGuards';
@@ -16,10 +17,7 @@ const SAMPLE = [
 function BrandPanel() {
   return (
     <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#14264b] p-12 text-white lg:flex">
-      <div className="flex items-center gap-2.5">
-        <GraduationCap size={28} strokeWidth={1.7} className="text-blue-200" aria-hidden />
-        <span className="font-serif text-2xl font-semibold">Coursework</span>
-      </div>
+      <Logo size={34} bg="#dbe6fb" fg="#14264b" textClass="text-2xl text-white" />
 
       <div className="max-w-md">
         <h2 className="enter font-serif text-[2.6rem] font-semibold leading-[1.12] text-white" style={{ '--i': 1 }}>
@@ -56,9 +54,8 @@ function AuthShell({ title, subtitle, footer, children }) {
       <main className="relative flex items-center justify-center px-5 py-12">
         <div className="absolute right-4 top-4"><ThemeToggle /></div>
         <div className="w-full max-w-sm">
-          <div className="enter mb-8 flex items-center gap-2.5 lg:hidden">
-            <GraduationCap size={28} strokeWidth={1.7} className="text-accent" aria-hidden />
-            <span className="font-serif text-2xl font-semibold">Coursework</span>
+          <div className="enter mb-8 lg:hidden">
+            <Logo size={34} textClass="text-2xl text-ink" />
           </div>
           <h1 className="enter font-serif text-[2rem] font-semibold" style={{ '--i': 1 }}>{title}</h1>
           <p className="enter mt-1.5 text-ink-2" style={{ '--i': 2 }}>{subtitle}</p>

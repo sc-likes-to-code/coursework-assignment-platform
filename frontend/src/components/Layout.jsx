@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpenCheck, GraduationCap, LayoutDashboard, LogOut, Menu, UserRound, Users, X } from 'lucide-react';
+import { Logo } from './Logo';
+import { BookOpenCheck, LayoutDashboard, LogOut, Menu, UserRound, Users, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Avatar } from './ui';
 import ThemeToggle from './ThemeToggle';
@@ -20,10 +21,7 @@ const NAV = {
 
 function Wordmark() {
   return (
-    <div className="flex items-center gap-2.5">
-      <GraduationCap size={26} strokeWidth={1.8} className="text-accent" aria-hidden />
-      <span className="font-serif text-xl font-semibold tracking-tight text-ink">Coursework</span>
-    </div>
+    <Logo size={28} />
   );
 }
 

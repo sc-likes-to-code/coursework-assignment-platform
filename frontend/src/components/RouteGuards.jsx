@@ -1,5 +1,5 @@
 import { Navigate, Outlet } from 'react-router-dom';
-import { GraduationCap } from 'lucide-react';
+import { LogoMark } from './Logo';
 import { useAuth } from '../context/AuthContext';
 
 export const homeFor = (user) => (user.role === 'admin' ? '/admin' : '/assignments');
@@ -7,7 +7,7 @@ export const homeFor = (user) => (user.role === 'admin' ? '/admin' : '/assignmen
 function Booting() {
   return (
     <div className="fade-in flex min-h-screen items-center justify-center text-accent" role="status" aria-label="Loading">
-      <GraduationCap size={34} strokeWidth={1.6} className="animate-pulse" />
+      <LogoMark size={40} className="animate-pulse" />
     </div>
   );
 }
