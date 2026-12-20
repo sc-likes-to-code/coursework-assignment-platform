@@ -1,45 +1,75 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AlertCircle, CheckCircle2, Circle, Clock3, FileQuestion } from 'lucide-react';
+import { useCountUp } from '../lib/hooks';
 
-export function ProgressBar({ percent = 0, label, size = 'md' }) {
-  const color = percent >= 100 ? 'bg-emerald-500' : percent >= 50 ? 'bg-indigo-500' : 'bg-amber-500';
+/* ── Progress: fills from the left on mount and re-animates when the value changes ── */
+export function ProgressBar({ percent = 0, label, detail, size = 'md' }) {
+  const tone = percent >= 100 ? 'bg-ok' : 'bg-accent';
   return (
     <div>
-      {label && (
-        <div className="mb-1 flex justify-between text-xs font-medium text-slate-600">
-          <span>{label}</span>
-          <span>{percent}%</span>
+      {(label || detail) && (
+        <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
+          <span className="text-ink-2">{label}</span>
+          <span className="font-medium text-ink">{detail ?? `${percent}%`}</span>
         </div>
       )}
       <div
-        className={`w-full overflow-hidden rounded-full bg-slate-200 ${size === 'sm' ? 'h-1.5' : 'h-2.5'}`}
+        className={`overflow-hidden rounded-full bg-sunken ring-1 ring-inset ring-line ${size === 'sm' ? 'h-1.5' : 'h-2'}`}
         role="progressbar"
         aria-valuenow={percent}
         aria-valuemin={0}
         aria-valuemax={100}
+        aria-label={label || 'Progress'}
       >
-        <div className={`h-full rounded-full transition-all duration-500 ${color}`} style={{ width: `${percent}%` }} />
+        <div className={`bar-fill h-full w-full rounded-full ${tone}`} style={{ transform: `scaleX(${Math.max(percent, 0) / 100})` }} />
       </div>
     </div>
   );
 }
 
-const BADGES = {
-  confirmed: ['Submitted', 'bg-emerald-100 text-emerald-800 ring-emerald-200'],
-  pending: ['Awaiting confirmation', 'bg-amber-100 text-amber-800 ring-amber-200'],
-  not_submitted: ['Not submitted', 'bg-slate-100 text-slate-600 ring-slate-200'],
-  late: ['Late', 'bg-red-100 text-red-700 ring-red-200'],
-  overdue: ['Overdue', 'bg-red-100 text-red-700 ring-red-200'],
+/* ── Status: icon + text, colour-coded (no decorative pills) ── */
+const STATUS = {
+  confirmed: { text: 'Submitted', icon: CheckCircle2, cls: 'text-ok' },
+  pending: { text: 'Awaiting confirmation', icon: Clock3, cls: 'text-warn' },
+  not_submitted: { text: 'Not submitted', icon: Circle, cls: 'text-ink-3' },
+  late: { text: 'Submitted late', icon: AlertCircle, cls: 'text-bad' },
+  overdue: { text: 'Overdue', icon: AlertCircle, cls: 'text-bad' },
 };
 
-export function StatusBadge({ status }) {
-  const [text, cls] = BADGES[status] || BADGES.not_submitted;
-  return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${cls}`}>{text}</span>;
+export function StatusMark({ status, className = '' }) {
+  const s = STATUS[status] || STATUS.not_submitted;
+  const Icon = s.icon;
+  return (
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium ${s.cls} ${className}`}>
+      <Icon size={16} strokeWidth={2.2} aria-hidden />
+      {s.text}
+    </span>
+  );
 }
 
-export function Spinner({ className = '' }) {
+/* ── Loading: skeletons that mirror the layout they stand in for ── */
+export function Skeleton({ className = '' }) {
+  return <div className={`skeleton ${className}`} aria-hidden />;
+}
+
+export function PageSkeleton({ rows = 3 }) {
   return (
-    <div className={`flex justify-center py-10 ${className}`} role="status" aria-label="Loading">
-      <div className="h-8 w-8 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600" />
+    <div role="status" aria-label="Loading" className="fade-in">
+      <Skeleton className="mb-2 h-8 w-56" />
+      <Skeleton className="mb-8 h-4 w-80 max-w-full" />
+      <div className="panel divide-y divide-line">
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="flex items-center gap-5 p-5">
+            <Skeleton className="h-14 w-14 shrink-0" />
+            <div className="flex-1 space-y-2.5">
+              <Skeleton className="h-5 w-2/5" />
+              <Skeleton className="h-4 w-3/5" />
+            </div>
+            <Skeleton className="hidden h-9 w-32 sm:block" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -47,64 +77,187 @@ export function Spinner({ className = '' }) {
 export function ErrorMessage({ error }) {
   if (!error) return null;
   return (
-    <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-      {error.message || String(error)}
+    <div role="alert" key={error.message} className="shake flex items-start gap-2.5 rounded-md border border-bad/30 bg-bad-soft px-3.5 py-2.5 text-sm text-bad">
+      <AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden />
+      <span>{error.message || String(error)}</span>
     </div>
   );
 }
 
-export function EmptyState({ title, children }) {
+export function EmptyState({ icon: Icon = FileQuestion, title, children, action }) {
   return (
-    <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-      <p className="font-medium text-slate-700">{title}</p>
-      {children && <p className="mt-1 text-sm text-slate-500">{children}</p>}
+    <div className="panel enter flex flex-col items-center px-6 py-14 text-center">
+      <Icon size={30} strokeWidth={1.5} className="mb-3 text-ink-3" aria-hidden />
+      <p className="font-serif text-lg font-semibold text-ink">{title}</p>
+      {children && <p className="mt-1 max-w-sm text-sm text-ink-2">{children}</p>}
+      {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }
 
 export function PageHeader({ title, subtitle, children }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
+    <div className="enter mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
+      <div className="min-w-0">
+        <h1 className="font-serif text-[1.85rem] font-semibold text-ink">{title}</h1>
+        {subtitle && <p className="mt-1 max-w-xl text-ink-2">{subtitle}</p>}
       </div>
-      {children && <div className="flex gap-2">{children}</div>}
+      {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </div>
   );
 }
 
-export function Modal({ open, onClose, title, children }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
+/* ── Ruled summary band: figures count up, separated by hairlines ── */
+export function FigureBand({ figures }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-4 sm:items-center" onClick={onClose}>
+    <dl className="panel enter mb-6 grid grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x [&>div:nth-child(n+3)]:border-t [&>div:nth-child(n+3)]:border-line sm:[&>div:nth-child(n+3)]:border-t-0 [&>div:nth-child(even)]:border-l [&>div:nth-child(even)]:border-line sm:[&>div:nth-child(even)]:border-l-0" style={{ '--i': 1 }}>
+      {figures.map((f) => (
+        <Figure key={f.label} {...f} />
+      ))}
+    </dl>
+  );
+}
+
+function Figure({ label, value, suffix = '', hint }) {
+  const n = useCountUp(value);
+  return (
+    <div className="px-5 py-4">
+      <dt className="text-sm text-ink-2">{label}</dt>
+      <dd className="mt-0.5 font-serif text-[2rem] font-semibold leading-tight text-ink">
+        {n}
+        <span className="text-xl text-ink-3">{suffix}</span>
+      </dd>
+      {hint && <p className="text-xs text-ink-3">{hint}</p>}
+    </div>
+  );
+}
+
+/* ── Segmented control with a sliding indicator (transform only) ── */
+export function Segmented({ options, value, onChange, label }) {
+  const index = Math.max(0, options.findIndex((o) => o.value === value));
+  return (
+    <div
+      role="tablist"
+      aria-label={label}
+      className="relative inline-grid rounded-md border border-line bg-sunken p-0.5"
+      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+    >
+      <span
+        aria-hidden
+        className="absolute inset-y-0.5 left-0.5 rounded bg-surface shadow-[var(--shadow-soft)] ring-1 ring-line transition-transform duration-200"
+        style={{ width: `calc((100% - 4px) / ${options.length})`, transform: `translateX(${index * 100}%)`, transitionTimingFunction: 'var(--ease-out)' }}
+      />
+      {options.map((o) => (
+        <button
+          key={o.value}
+          role="tab"
+          aria-selected={o.value === value}
+          onClick={() => onChange(o.value)}
+          className={`relative z-10 whitespace-nowrap px-3.5 py-1.5 text-sm font-medium transition-colors duration-150 ${o.value === value ? 'text-ink' : 'text-ink-2 hover:text-ink'}`}
+        >
+          {o.label}
+          {o.count !== undefined && <span className="ml-1.5 text-ink-3">{o.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Avatar({ name, size = 32 }) {
+  const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  return (
+    <span
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-accent-soft font-medium text-accent"
+      style={{ width: size, height: size, fontSize: size * 0.38 }}
+      aria-hidden
+    >
+      {initials}
+    </span>
+  );
+}
+
+/* ── Table frame: L1 panel with hairline dividers; rows enter in sequence ── */
+export function DataTable({ head, children }) {
+  return (
+    <div className="panel enter overflow-x-auto" style={{ '--i': 1 }}>
+      <table className="w-full min-w-[640px] text-left text-sm">
+        <thead>
+          <tr className="border-b border-line bg-sunken text-ink-2">
+            {head.map((h) => (
+              <th key={h} className="px-4 py-2.5 font-medium">{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line [&>tr]:transition-colors [&>tr]:duration-150 [&>tr:hover]:bg-sunken">{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+/* ── Modal with enter + exit animation (opacity/transform), focus trap-lite, Esc to close ── */
+export function Modal({ open, onClose, title, children, wide = false }) {
+  const [mounted, setMounted] = useState(open);
+  const [closing, setClosing] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (open) { setMounted(true); setClosing(false); }
+    else if (mounted) {
+      setClosing(true);
+      const t = setTimeout(() => { setMounted(false); setClosing(false); }, 150);
+      return () => clearTimeout(t);
+    }
+  }, [open, mounted]);
+
+  const close = useCallback(() => onClose?.(), [onClose]);
+
+  useEffect(() => {
+    if (!mounted) return;
+    const prev = document.activeElement;
+    ref.current?.querySelector('button, [href], input, textarea')?.focus();
+    const onKey = (e) => e.key === 'Escape' && close();
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = '';
+      prev?.focus?.();
+    };
+  }, [mounted, close]);
+
+  if (!mounted) return null;
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center"
+      style={{ background: 'var(--scrim)', opacity: closing ? 0 : 1, transition: 'opacity 150ms var(--ease-in)', animation: 'fade 200ms var(--ease-out)' }}
+      onMouseDown={(e) => e.target === e.currentTarget && close()}
+    >
       <div
+        ref={ref}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
+        className={`pop-in w-full ${wide ? 'max-w-lg' : 'max-w-md'} rounded-xl border border-line bg-surface p-6`}
+        style={{ boxShadow: 'var(--shadow-pop)', transform: closing ? 'translateY(6px) scale(0.98)' : undefined, transition: 'transform 150ms var(--ease-in)' }}
       >
-        <h2 className="mb-3 text-lg font-semibold text-slate-900">{title}</h2>
+        {title && <h2 className="mb-4 font-serif text-xl font-semibold text-ink">{title}</h2>}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
-export function StatCard({ label, value, hint }) {
+export function ConfirmDialog({ open, title, body, confirmLabel, danger, busy, onConfirm, onCancel }) {
   return (
-    <div className="card">
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-1 text-3xl font-semibold text-slate-900">{value}</p>
-      {hint && <p className="mt-1 text-xs text-slate-400">{hint}</p>}
-    </div>
+    <Modal open={open} onClose={busy ? undefined : onCancel} title={title}>
+      <p className="text-ink-2">{body}</p>
+      <div className="mt-6 flex justify-end gap-2">
+        <button className="btn-secondary" onClick={onCancel} disabled={busy}>Cancel</button>
+        <button className={danger ? 'btn-danger' : 'btn-primary'} onClick={onConfirm} disabled={busy}>
+          {busy ? 'Working…' : confirmLabel}
+        </button>
+      </div>
+    </Modal>
   );
 }
