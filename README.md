@@ -35,7 +35,8 @@ Professors publish assignments and see exactly who has, and hasn't, handed in.
 
 | | Link |
 |---|---|
-| Live app | _added after deployment_ |
+| Live app | https://sga-web-zeta.vercel.app |
+| Live API health check | https://sga-api-eta.vercel.app/api/health |
 | Demo video | _added after recording_ |
 | Repository | https://github.com/sc-likes-to-code/student-group-assignment-system |
 
