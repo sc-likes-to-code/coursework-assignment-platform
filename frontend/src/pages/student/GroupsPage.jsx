@@ -1,14 +1,18 @@
 import { useState } from 'react';
+import { Copy, Users } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAsync } from '../../lib/useAsync';
 import { useAuth } from '../../context/AuthContext';
-import { EmptyState, ErrorMessage, PageHeader, ProgressBar, Spinner } from '../../components/ui';
+import { useToast } from '../../components/Toast';
+import { Avatar, ConfirmDialog, EmptyState, ErrorMessage, PageHeader, PageSkeleton, ProgressBar } from '../../components/ui';
 
-function AddMemberForm({ groupId, onAdded }) {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function AddMemberForm({ group, onAdded }) {
+  const toast = useToast();
   const [value, setValue] = useState('');
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
-  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -17,8 +21,9 @@ function AddMemberForm({ groupId, onAdded }) {
     setError(null);
     try {
       // Accept either a student email or a student ID.
-      await api.post(`/groups/${groupId}/members`, UUID.test(v) ? { studentId: v } : { email: v });
+      await api.post(`/groups/${group.id}/members`, UUID.test(v) ? { studentId: v } : { email: v });
       setValue('');
+      toast.success('Member added to the group');
       onAdded();
     } catch (err) {
       setError(err);
@@ -28,10 +33,10 @@ function AddMemberForm({ groupId, onAdded }) {
   };
 
   return (
-    <form onSubmit={submit} className="mt-4 space-y-2">
-      <label className="label" htmlFor={`add-${groupId}`}>Add a member by student email or ID</label>
+    <form onSubmit={submit} className="space-y-2 border-t border-line px-5 py-4">
+      <label className="label" htmlFor={`add-${group.id}`}>Add a member</label>
       <div className="flex gap-2">
-        <input id={`add-${groupId}`} className="input" value={value} onChange={(e) => setValue(e.target.value)} placeholder="classmate@college.edu" required />
+        <input id={`add-${group.id}`} className="input" value={value} onChange={(e) => setValue(e.target.value)} placeholder="Student email or ID" required />
         <button className="btn-primary shrink-0" disabled={busy}>{busy ? 'Adding…' : 'Add'}</button>
       </div>
       <ErrorMessage error={error} />
@@ -39,67 +44,75 @@ function AddMemberForm({ groupId, onAdded }) {
   );
 }
 
-function GroupCard({ group, me, onChange }) {
-  const [error, setError] = useState(null);
-  const [copied, setCopied] = useState(false);
+function GroupPanel({ group, me, index, onChange }) {
+  const toast = useToast();
+  const [pending, setPending] = useState(null); // member being removed
+  const [busy, setBusy] = useState(false);
   const isCreator = group.createdBy === me.id;
+  const soleCreator = isCreator && group.members.length > 1;
 
-  const remove = async (userId, confirmText) => {
-    if (!window.confirm(confirmText)) return;
-    setError(null);
+  const confirmRemove = async () => {
+    setBusy(true);
     try {
-      await api.del(`/groups/${group.id}/members/${userId}`);
+      await api.del(`/groups/${group.id}/members/${pending.id}`);
+      toast.success(pending.id === me.id ? `You left ${group.name}` : `${pending.name} removed`);
+      setPending(null);
       onChange();
     } catch (err) {
-      setError(err);
+      toast.error(err.message);
+      setPending(null);
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
-    <div className="card">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-slate-900">{group.name}</h2>
-        <span className="text-xs text-slate-500">{group.members.length} member{group.members.length === 1 ? '' : 's'}</span>
-      </div>
+    <section className="panel enter overflow-hidden" style={{ '--i': index + 2 }}>
+      <header className="px-5 pb-4 pt-5">
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <h2 className="font-serif text-xl font-semibold text-ink">{group.name}</h2>
+          <span className="text-sm text-ink-3">{group.members.length} member{group.members.length === 1 ? '' : 's'}</span>
+        </div>
+        <ProgressBar percent={group.progress.percent} label="Group progress" detail={`${group.progress.confirmed} of ${group.progress.total} confirmed`} />
+      </header>
 
-      <ProgressBar percent={group.progress.percent} label={`Progress: ${group.progress.confirmed} of ${group.progress.total} assignments confirmed`} />
-
-      <ul className="mt-4 divide-y divide-slate-100">
+      <ul className="divide-y divide-line border-t border-line">
         {group.members.map((m) => (
-          <li key={m.id} className="flex items-center justify-between gap-3 py-2">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-slate-800">
-                {m.name} {m.id === me.id && <span className="text-xs font-normal text-slate-400">(you)</span>}
-                {m.id === group.createdBy && <span className="ml-1 rounded bg-indigo-50 px-1.5 py-0.5 text-xs text-indigo-700">creator</span>}
+          <li key={m.id} className="flex items-center gap-3 px-5 py-2.5 transition-colors duration-150 hover:bg-sunken/60">
+            <Avatar name={m.name} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-ink">
+                {m.name}
+                {m.id === me.id && <span className="font-normal text-ink-3"> (you)</span>}
+                {m.id === group.createdBy && <span className="font-normal text-ink-3"> · creator</span>}
               </p>
-              <p className="truncate text-xs text-slate-500">{m.email}</p>
+              <p className="truncate text-xs text-ink-3">{m.email}</p>
             </div>
-            {m.id === me.id && !(isCreator && group.members.length > 1) && (
-              <button className="text-xs font-medium text-red-600 hover:underline" onClick={() => remove(m.id, 'Leave this group?')}>Leave</button>
-            )}
-            {m.id !== me.id && isCreator && (
-              <button className="text-xs font-medium text-red-600 hover:underline" onClick={() => remove(m.id, `Remove ${m.name} from the group?`)}>Remove</button>
-            )}
+            {m.id === me.id && !soleCreator && <button className="btn-quiet !px-2.5 !py-1 text-bad" onClick={() => setPending(m)}>Leave</button>}
+            {m.id !== me.id && isCreator && <button className="btn-quiet !px-2.5 !py-1 text-bad" onClick={() => setPending(m)}>Remove</button>}
           </li>
         ))}
       </ul>
 
-      <ErrorMessage error={error} />
-      <AddMemberForm groupId={group.id} onAdded={onChange} />
+      <AddMemberForm group={group} onAdded={onChange} />
 
-      <button
-        className="mt-3 text-xs text-slate-500 hover:text-slate-700"
-        onClick={() => navigator.clipboard?.writeText(me.id).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}
-        title="Share your student ID so classmates can add you"
-      >
-        {copied ? '✓ Copied your student ID' : 'Copy my student ID'}
-      </button>
-    </div>
+      <ConfirmDialog
+        open={Boolean(pending)}
+        danger
+        busy={busy}
+        title={pending?.id === me.id ? 'Leave this group?' : `Remove ${pending?.name}?`}
+        body={pending?.id === me.id ? `You'll stop seeing ${group.name} and its progress.` : `${pending?.name} will no longer be part of ${group.name}.`}
+        confirmLabel={pending?.id === me.id ? 'Leave group' : 'Remove member'}
+        onConfirm={confirmRemove}
+        onCancel={() => setPending(null)}
+      />
+    </section>
   );
 }
 
 export default function GroupsPage() {
   const { user } = useAuth();
+  const toast = useToast();
   const { data, error, loading, reload } = useAsync(() => api.get('/groups'));
   const [name, setName] = useState('');
   const [createError, setCreateError] = useState(null);
@@ -111,6 +124,7 @@ export default function GroupsPage() {
     setCreateError(null);
     try {
       await api.post('/groups', { name });
+      toast.success(`${name} created`);
       setName('');
       reload();
     } catch (err) {
@@ -120,29 +134,32 @@ export default function GroupsPage() {
     }
   };
 
-  if (loading) return <Spinner />;
+  const copyId = () =>
+    navigator.clipboard?.writeText(user.id).then(() => toast.success('Student ID copied. Share it so classmates can add you.'));
+
+  if (loading) return <PageSkeleton rows={2} />;
   if (error && !data) return <ErrorMessage error={error} />;
 
   return (
     <>
-      <PageHeader title="My Groups" subtitle="Create a group, add classmates, and track your progress together." />
+      <PageHeader title="My groups" subtitle="Create a group, add classmates, and watch your progress together.">
+        <button className="btn-secondary" onClick={copyId}><Copy size={16} aria-hidden /> Copy my student ID</button>
+      </PageHeader>
 
-      <form onSubmit={create} className="card mb-6">
-        <label className="label" htmlFor="group-name">Create a new group</label>
+      <form onSubmit={create} className="panel enter mb-6 px-5 py-4" style={{ '--i': 1 }}>
+        <label className="label" htmlFor="group-name">New group name</label>
         <div className="flex flex-col gap-2 sm:flex-row">
           <input id="group-name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Team Phoenix" required minLength={2} maxLength={100} />
           <button className="btn-primary shrink-0" disabled={busy}>{busy ? 'Creating…' : 'Create group'}</button>
         </div>
-        <div className="mt-2"><ErrorMessage error={createError} /></div>
+        {createError && <div className="mt-3"><ErrorMessage error={createError} /></div>}
       </form>
 
       {data.groups.length === 0 ? (
-        <EmptyState title="You aren't in any groups yet">Create one above, or ask a classmate to add you using your email or student ID.</EmptyState>
+        <EmptyState icon={Users} title="You're not in a group yet">Create one above, or ask a classmate to add you by your email or student ID.</EmptyState>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {data.groups.map((g) => (
-            <GroupCard key={g.id} group={g} me={user} onChange={reload} />
-          ))}
+        <div className="grid gap-5 lg:grid-cols-2">
+          {data.groups.map((g, i) => <GroupPanel key={g.id} group={g} me={user} index={i} onChange={reload} />)}
         </div>
       )}
     </>
