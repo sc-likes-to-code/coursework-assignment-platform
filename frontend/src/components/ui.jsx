@@ -103,23 +103,23 @@ export function StatusBreakdown({ acknowledged, submitted, notSubmitted }) {
 }
 
 /* ── Forms: label, control, hint and inline error wired together for screen readers ── */
-export function Field({ form, name, label, hint, optional, as: Control = 'input', action, children, ...props }) {
+export function Field({ form, name, id = name, label, hint, optional, as: Control = 'input', action, children, ...props }) {
   const error = form.errors[name];
   return (
     <div>
-      <label className="label" htmlFor={name}>
+      <label className="label" htmlFor={id}>
         {label} {optional && <span className="font-normal text-ink-3">(optional)</span>}
       </label>
       <div className="relative">
         <Control
-          id={name}
+          id={id}
           name={name}
           className={`input ${error ? 'input-bad' : ''} ${action ? '!pr-10' : ''}`}
           value={form.values[name]}
           onChange={(e) => form.set(name, e.target.value)}
           onBlur={() => form.blur(name)}
           aria-invalid={Boolean(error)}
-          aria-describedby={error || hint ? `${name}-help` : undefined}
+          aria-describedby={error || hint ? `${id}-help` : undefined}
           {...props}
         >
           {children}
@@ -127,7 +127,7 @@ export function Field({ form, name, label, hint, optional, as: Control = 'input'
         {action}
       </div>
       {(error || hint) && (
-        <p id={`${name}-help`} key={error} className={`fade-in mt-1.5 text-xs ${error ? 'font-medium text-bad' : 'text-ink-3'}`}>{error || hint}</p>
+        <p id={`${id}-help`} key={error} className={`fade-in mt-1.5 text-xs ${error ? 'font-medium text-bad' : 'text-ink-3'}`}>{error || hint}</p>
       )}
     </div>
   );

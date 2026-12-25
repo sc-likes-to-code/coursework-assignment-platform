@@ -162,6 +162,10 @@ a { text-underline-offset: 3px; }
 }
 @utility label { @apply mb-1.5 block text-sm font-medium text-ink; }
 @utility panel { @apply rounded-lg border border-line bg-surface; box-shadow: var(--shadow-soft); }
+@utility card-link {
+  transition: transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out), border-color 150ms var(--ease-out);
+  &:hover { transform: translateY(-2px); border-color: var(--line-strong); box-shadow: var(--shadow-pop); }
+}
 @utility link { @apply font-medium text-accent underline decoration-transparent; transition: text-decoration-color 150ms; &:hover { text-decoration-color: currentColor; } }
 
 /* ───────────────────────── Motion ─────────────────────────
