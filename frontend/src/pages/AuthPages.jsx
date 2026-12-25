@@ -1,17 +1,17 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { CheckCircle2, Circle, Clock3, Eye, EyeOff } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CheckCircle2, Circle, Clock3, Eye, EyeOff, GraduationCap, Presentation } from 'lucide-react';
 import { Logo } from '../components/Logo';
 import { useAuth } from '../context/AuthContext';
-import { ErrorMessage } from '../components/ui';
-import { homeFor } from '../components/RouteGuards';
+import { BusyButton, ErrorMessage, Field } from '../components/ui';
+import { isEmail, useForm } from '../lib/useForm';
 import ThemeToggle from '../components/ThemeToggle';
 
 // Illustrative ledger shown beside the form; rows resolve in sequence.
 const SAMPLE = [
-  { title: 'Database Design Report', note: 'Team Phoenix', icon: CheckCircle2, text: 'Submitted', cls: 'text-emerald-300' },
-  { title: 'Operating Systems Lab 3', note: 'Team Phoenix', icon: Clock3, text: 'Awaiting confirmation', cls: 'text-amber-300' },
-  { title: 'Web App Prototype', note: 'Team Phoenix', icon: Circle, text: 'Due in 6 days', cls: 'text-blue-200/70' },
+  { title: 'Database Design Report', note: 'CS301 · Team Phoenix', icon: CheckCircle2, text: 'Acknowledged', cls: 'text-emerald-300' },
+  { title: 'Full-Stack Prototype', note: 'CS340 · Merge Conflicts', icon: Clock3, text: 'Waiting for the leader', cls: 'text-amber-300' },
+  { title: 'Usability Test Plan', note: 'DS210 · Individual', icon: Circle, text: 'Due in 6 days', cls: 'text-blue-200/70' },
 ];
 
 function BrandPanel() {
@@ -21,10 +21,10 @@ function BrandPanel() {
 
       <div className="max-w-md">
         <h2 className="enter font-serif text-[2.6rem] font-semibold leading-[1.12] text-white" style={{ '--i': 1 }}>
-          Group work, kept on the record.
+          Every course, every deadline, on the record.
         </h2>
         <p className="enter mt-4 text-[1.05rem] text-blue-100/75" style={{ '--i': 2 }}>
-          Form your group, find each OneDrive submission link, and confirm once your work is in. Your professor sees the same record.
+          Open a course, hand in your work, and acknowledge it when it&apos;s final. For group work, the leader signs off for everyone.
         </p>
 
         <ul className="mt-10 divide-y divide-white/10 rounded-lg border border-white/12 bg-white/[0.04]">
@@ -67,84 +67,114 @@ function AuthShell({ title, subtitle, footer, children }) {
   );
 }
 
-function PasswordField({ id, autoComplete, minLength, hint }) {
+function PasswordField({ form, ...props }) {
   const [show, setShow] = useState(false);
   return (
-    <div>
-      <label className="label" htmlFor={id}>Password</label>
-      <div className="relative">
-        <input id={id} name="password" type={show ? 'text' : 'password'} required minLength={minLength} maxLength={72} autoComplete={autoComplete} className="input !pr-10" />
+    <Field
+      form={form}
+      name="password"
+      label="Password"
+      type={show ? 'text' : 'password'}
+      action={
         <button type="button" className="btn-quiet absolute right-1 top-1/2 !h-8 !w-8 -translate-y-1/2 !p-0" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'}>
           {show ? <EyeOff size={17} /> : <Eye size={17} />}
         </button>
-      </div>
-      {hint && <p className="mt-1.5 text-xs text-ink-3">{hint}</p>}
-    </div>
+      }
+      {...props}
+    />
   );
 }
 
-function useSubmit(action) {
-  const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const navigate = useNavigate();
-  const submit = async (e) => {
-    e.preventDefault();
-    setError(null);
-    setBusy(true);
-    try {
-      const user = await action(new FormData(e.currentTarget));
-      navigate(homeFor(user), { replace: true });
-    } catch (err) {
-      setError(err);
-      setBusy(false);
-    }
-  };
-  return { error, busy, submit };
-}
+const emailRule = (v) => (!v.trim() ? 'Enter your email address' : !isEmail(v) && 'Enter a valid email, like name@college.edu');
+
+// Public demo accounts created by the seed script.
+const DEMO = [
+  { label: 'Student demo', icon: GraduationCap, email: 'student@demo.edu' },
+  { label: 'Professor demo', icon: Presentation, email: 'professor@demo.edu' },
+];
 
 export function LoginPage() {
   const { login } = useAuth();
-  const { error, busy, submit } = useSubmit((f) => login(f.get('email'), f.get('password')));
+  const form = useForm({ email: '', password: '' }, { email: emailRule, password: (v) => !v && 'Enter your password' });
+
   return (
     <AuthShell
       title="Log in"
-      subtitle="Use the email you registered with."
-      footer={<>New student? <Link className="link" to="/register">Create an account</Link></>}
+      subtitle="We'll take you to your student or professor dashboard."
+      footer={<>New here? <Link className="link" to="/register">Create an account</Link></>}
     >
-      <form onSubmit={submit} className="space-y-4">
-        <ErrorMessage error={error} />
-        <div>
-          <label className="label" htmlFor="email">Email</label>
-          <input id="email" name="email" type="email" required autoComplete="email" className="input" placeholder="name@college.edu" />
-        </div>
-        <PasswordField id="password" autoComplete="current-password" />
-        <button className="btn-primary w-full !py-2.5" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
+      <form onSubmit={form.submit(login)} className="space-y-4" noValidate>
+        <ErrorMessage error={form.formError} />
+        <Field form={form} name="email" label="Email" type="email" autoComplete="email" placeholder="name@college.edu" />
+        <PasswordField form={form} autoComplete="current-password" />
+        <BusyButton busy={form.busy} busyLabel="Logging in…" className="btn-primary w-full !py-2.5">Log in</BusyButton>
       </form>
+
+      <div className="mt-6 border-t border-line pt-5">
+        <p className="mb-2.5 text-sm text-ink-2">Just looking? Fill in a demo account:</p>
+        <div className="grid grid-cols-2 gap-2">
+          {DEMO.map(({ label, icon: Icon, email }) => (
+            <button key={email} type="button" className="btn-secondary !px-2" onClick={() => form.fill({ email, password: 'Demo@1234' })}>
+              <Icon size={16} aria-hidden /> {label}
+            </button>
+          ))}
+        </div>
+      </div>
     </AuthShell>
+  );
+}
+
+const ROLES = [
+  { value: 'student', label: 'Student', hint: 'Join courses and submit work', icon: GraduationCap },
+  { value: 'professor', label: 'Professor', hint: 'Run courses and assignments', icon: Presentation },
+];
+
+function RolePicker({ value, onChange }) {
+  return (
+    <fieldset>
+      <legend className="label">I am a</legend>
+      <div className="grid grid-cols-2 gap-2">
+        {ROLES.map(({ value: role, label, hint, icon: Icon }) => (
+          <label
+            key={role}
+            className="cursor-pointer rounded-md border border-line-strong bg-surface p-3 transition-colors duration-150 hover:border-ink-3 has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
+          >
+            <input type="radio" name="role" value={role} checked={value === role} onChange={() => onChange(role)} className="sr-only" />
+            <span className="flex items-center gap-2 text-sm font-medium text-ink"><Icon size={17} className="text-accent" aria-hidden /> {label}</span>
+            <span className="mt-0.5 block text-xs text-ink-2">{hint}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
 export function RegisterPage() {
   const { register } = useAuth();
-  const { error, busy, submit } = useSubmit((f) => register(f.get('name'), f.get('email'), f.get('password')));
+  const form = useForm(
+    { role: 'student', name: '', email: '', password: '', rollNumber: '', department: '' },
+    {
+      name: (v) => v.trim().length < 2 && 'Enter your full name',
+      email: emailRule,
+      password: (v) => (v.length < 8 ? 'Use at least 8 characters' : new TextEncoder().encode(v).length > 72 && 'Use a shorter password'),
+    },
+  );
+  const student = form.values.role === 'student';
+
   return (
-    <AuthShell
-      title="Create your account"
-      subtitle="Student accounts only. Professor accounts are set up by an administrator."
-      footer={<>Already registered? <Link className="link" to="/login">Log in</Link></>}
-    >
-      <form onSubmit={submit} className="space-y-4">
-        <ErrorMessage error={error} />
-        <div>
-          <label className="label" htmlFor="name">Full name</label>
-          <input id="name" name="name" required minLength={2} maxLength={100} autoComplete="name" className="input" />
-        </div>
-        <div>
-          <label className="label" htmlFor="email">Email</label>
-          <input id="email" name="email" type="email" required autoComplete="email" className="input" placeholder="name@college.edu" />
-        </div>
-        <PasswordField id="password" autoComplete="new-password" minLength={8} hint="At least 8 characters." />
-        <button className="btn-primary w-full !py-2.5" disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</button>
+    <AuthShell title="Create your account" subtitle="It takes less than a minute." footer={<>Already registered? <Link className="link" to="/login">Log in</Link></>}>
+      <form onSubmit={form.submit(register)} className="space-y-4" noValidate>
+        <ErrorMessage error={form.formError} />
+        <RolePicker value={form.values.role} onChange={(role) => form.set('role', role)} />
+        <Field form={form} name="name" label="Full name" autoComplete="name" maxLength={100} />
+        <Field form={form} name="email" label="Email" type="email" autoComplete="email" placeholder="name@college.edu" />
+        <PasswordField form={form} autoComplete="new-password" hint="At least 8 characters." />
+        {student ? (
+          <Field key="roll" form={form} name="rollNumber" label="Roll number" optional maxLength={40} />
+        ) : (
+          <Field key="dept" form={form} name="department" label="Department" optional maxLength={100} />
+        )}
+        <BusyButton busy={form.busy} busyLabel="Creating account…" className="btn-primary w-full !py-2.5">Create account</BusyButton>
       </form>
     </AuthShell>
   );

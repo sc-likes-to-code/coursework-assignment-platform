@@ -4,12 +4,15 @@ import { api, setUnauthorizedHandler, tokenStore } from '../lib/api';
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
+  // `home` is the landing path the API chose for this user's role.
+  const [session, setSession] = useState({ user: null, home: '/login' });
   const [loading, setLoading] = useState(Boolean(tokenStore.get()));
+
+  const start = (data) => setSession({ user: data.user, home: data.redirectTo });
 
   const logout = useCallback(() => {
     tokenStore.clear();
-    setUser(null);
+    setSession({ user: null, home: '/login' });
   }, []);
 
   useEffect(() => {
@@ -17,27 +20,26 @@ export function AuthProvider({ children }) {
     if (!tokenStore.get()) return;
     api
       .get('/auth/me')
-      .then((d) => setUser(d.user))
-      .catch(() => tokenStore.clear())
+      .then(start)
+      .catch((err) => { if (err.status) tokenStore.clear(); }) // keep the token if we're only offline
       .finally(() => setLoading(false));
   }, [logout]);
 
   const authenticate = useCallback(async (path, payload) => {
     const data = await api.post(path, payload);
     tokenStore.set(data.token);
-    setUser(data.user);
-    return data.user;
+    start(data);
   }, []);
 
   const value = useMemo(
     () => ({
-      user,
+      ...session,
       loading,
-      login: (email, password) => authenticate('/auth/login', { email, password }),
-      register: (name, email, password) => authenticate('/auth/register', { name, email, password }),
+      login: (values) => authenticate('/auth/login', values),
+      register: (values) => authenticate('/auth/register', values),
       logout,
     }),
-    [user, loading, authenticate, logout],
+    [session, loading, authenticate, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,22 +1,17 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from './Logo';
-import { BookOpenCheck, LayoutDashboard, LogOut, Menu, UserRound, Users, X } from 'lucide-react';
+import { BookOpen, LogOut, Menu, Users, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Avatar } from './ui';
 import ThemeToggle from './ThemeToggle';
 
 const NAV = {
   student: [
-    { to: '/assignments', label: 'Assignments', icon: BookOpenCheck },
-    { to: '/groups', label: 'My groups', icon: Users },
+    { to: '/student', label: 'My courses', icon: BookOpen, isActive: (path) => !path.startsWith('/student/groups') },
+    { to: '/student/groups', label: 'My groups', icon: Users, isActive: (path) => path.startsWith('/student/groups') },
   ],
-  admin: [
-    { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
-    { to: '/admin/assignments', label: 'Assignments', icon: BookOpenCheck },
-    { to: '/admin/groups', label: 'Groups', icon: Users },
-    { to: '/admin/students', label: 'Students', icon: UserRound },
-  ],
+  professor: [{ to: '/professor', label: 'My courses', icon: BookOpen, isActive: () => true }],
 };
 
 function Wordmark() {
@@ -28,37 +23,35 @@ function Wordmark() {
 function SidebarContent({ onNavigate }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   return (
     <div className="flex h-full flex-col">
       <div className="px-5 pb-5 pt-6"><Wordmark /></div>
 
       <nav className="flex-1 space-y-0.5 px-3" aria-label="Main">
-        {NAV[user.role].map(({ to, label, icon: Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            onClick={onNavigate}
-            className={({ isActive }) =>
-              `group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150 ${
-                isActive ? 'bg-accent-soft text-accent' : 'text-ink-2 hover:bg-sunken hover:text-ink'
-              }`
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <span
-                  aria-hidden
-                  className="absolute inset-y-1.5 left-0 w-[3px] origin-center rounded-r bg-accent transition-transform duration-200"
-                  style={{ transform: `scaleY(${isActive ? 1 : 0})`, transitionTimingFunction: 'var(--ease-out)' }}
-                />
-                <Icon size={18} strokeWidth={isActive ? 2.2 : 1.8} className="transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden />
-                {label}
-              </>
-            )}
-          </NavLink>
-        ))}
+        {NAV[user.role].map(({ to, label, icon: Icon, isActive }) => {
+          const active = isActive(pathname);
+          return (
+            <Link
+              key={to}
+              to={to}
+              onClick={onNavigate}
+              aria-current={active ? 'page' : undefined}
+              className={`group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150 ${
+                active ? 'bg-accent-soft text-accent' : 'text-ink-2 hover:bg-sunken hover:text-ink'
+              }`}
+            >
+              <span
+                aria-hidden
+                className="absolute inset-y-1.5 left-0 w-[3px] origin-center rounded-r bg-accent transition-transform duration-200"
+                style={{ transform: `scaleY(${active ? 1 : 0})`, transitionTimingFunction: 'var(--ease-out)' }}
+              />
+              <Icon size={18} strokeWidth={active ? 2.2 : 1.8} className="transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden />
+              {label}
+            </Link>
+          );
+        })}
       </nav>
 
       <div className="border-t border-line p-3">
@@ -66,7 +59,7 @@ function SidebarContent({ onNavigate }) {
           <Avatar name={user.name} size={36} />
           <div className="min-w-0 flex-1 leading-tight">
             <p className="truncate text-sm font-medium text-ink">{user.name}</p>
-            <p className="text-xs text-ink-3">{user.role === 'admin' ? 'Professor' : 'Student'}</p>
+            <p className="text-xs text-ink-3">{user.role === 'professor' ? 'Professor' : 'Student'}</p>
           </div>
           <ThemeToggle />
         </div>
@@ -144,7 +137,7 @@ export default function Layout() {
         </div>
       )}
 
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-10">
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-10">
         <div key={location.pathname} className="page-enter">
           <Outlet />
         </div>
