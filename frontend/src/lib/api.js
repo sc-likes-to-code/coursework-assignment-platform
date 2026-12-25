@@ -1,5 +1,5 @@
 const BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
-const TOKEN_KEY = 'sga_token';
+const TOKEN_KEY = 'coursework_token';
 
 export const tokenStore = {
   get: () => localStorage.getItem(TOKEN_KEY),
@@ -36,8 +36,9 @@ async function request(method, path, body) {
   if (!res.ok) {
     // An expired/invalid token on a protected call logs the user out; failed logins stay on the form.
     if (res.status === 401 && token) onUnauthorized();
-    const detail = Array.isArray(data.details) && data.details.length ? `: ${data.details.map((d) => d.message).join(', ')}` : '';
-    throw new ApiError(res.status, (data.error || 'Request failed') + detail, data.details);
+    const details = Array.isArray(data.details) ? data.details : [];
+    const message = details.length === 1 ? details[0].message : data.error;
+    throw new ApiError(res.status, message || 'Something went wrong. Please try again.', details);
   }
   return data;
 }

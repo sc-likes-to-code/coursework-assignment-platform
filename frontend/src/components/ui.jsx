@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, CheckCircle2, Circle, Clock3, FileQuestion } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertCircle, CheckCircle2, ChevronRight, Circle, Clock3, FileQuestion, LoaderCircle, UserRound, Users } from 'lucide-react';
 import { useCountUp } from '../lib/hooks';
 
 /* ── Progress: fills from the left on mount and re-animates when the value changes ── */
@@ -28,23 +29,119 @@ export function ProgressBar({ percent = 0, label, detail, size = 'md' }) {
   );
 }
 
-/* ── Status: icon + text, colour-coded (no decorative pills) ── */
+/* ── Status badges: always icon + text, so colour is never the only signal ── */
 const STATUS = {
-  confirmed: { text: 'Submitted', icon: CheckCircle2, cls: 'text-ok' },
-  pending: { text: 'Awaiting confirmation', icon: Clock3, cls: 'text-warn' },
-  not_submitted: { text: 'Not submitted', icon: Circle, cls: 'text-ink-3' },
-  late: { text: 'Submitted late', icon: AlertCircle, cls: 'text-bad' },
-  overdue: { text: 'Overdue', icon: AlertCircle, cls: 'text-bad' },
+  acknowledged: { text: 'Acknowledged', icon: CheckCircle2, cls: 'bg-ok-soft text-ok' },
+  submitted: { text: 'Submitted', icon: Clock3, cls: 'bg-warn-soft text-warn' },
+  not_submitted: { text: 'Not submitted', icon: Circle, cls: 'bg-sunken text-ink-2 ring-1 ring-inset ring-line' },
+  overdue: { text: 'Overdue', icon: AlertCircle, cls: 'bg-bad-soft text-bad' },
+  late: { text: 'Late', icon: AlertCircle, cls: 'bg-bad-soft text-bad' },
 };
 
-export function StatusMark({ status, className = '' }) {
-  const s = STATUS[status] || STATUS.not_submitted;
-  const Icon = s.icon;
+function Badge({ icon: Icon, cls, children }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium ${s.cls} ${className}`}>
-      <Icon size={16} strokeWidth={2.2} aria-hidden />
-      {s.text}
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${cls}`}>
+      <Icon size={14} strokeWidth={2.2} aria-hidden />
+      {children}
     </span>
+  );
+}
+
+// Re-keyed on status, so the badge pops whenever the status changes.
+export function StatusBadge({ status, late = false, dueDate }) {
+  const key = status === 'not_submitted' && dueDate && new Date(dueDate) < new Date() ? 'overdue' : status;
+  const s = STATUS[key];
+  return (
+    <span key={key} className="pop-in inline-flex flex-wrap gap-1.5">
+      <Badge icon={s.icon} cls={s.cls}>{s.text}</Badge>
+      {late && <Badge icon={STATUS.late.icon} cls={STATUS.late.cls}>Late</Badge>}
+    </span>
+  );
+}
+
+export function TypeBadge({ type }) {
+  return type === 'group' ? (
+    <Badge icon={Users} cls="bg-accent-soft text-accent">Group</Badge>
+  ) : (
+    <Badge icon={UserRound} cls="bg-accent-soft text-accent">Individual</Badge>
+  );
+}
+
+/* ── A check that draws itself when it appears ── */
+export function AnimatedCheck({ size = 20 }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" aria-hidden className="text-ok">
+      <circle className="check-disc" cx="12" cy="12" r="11" fill="currentColor" />
+      <path className="check-tick" d="M7 12.5l3.4 3.4L17 9" stroke="var(--surface)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" pathLength="1" />
+    </svg>
+  );
+}
+
+/* ── Submission breakdown: one bar split by status, with the counts written out ── */
+export function StatusBreakdown({ acknowledged, submitted, notSubmitted }) {
+  const total = acknowledged + submitted + notSubmitted;
+  const parts = [
+    { label: 'Acknowledged', n: acknowledged, cls: 'bg-ok' },
+    { label: 'Submitted', n: submitted, cls: 'bg-warn' },
+    { label: 'Not submitted', n: notSubmitted, cls: 'bg-line-strong' },
+  ];
+  return (
+    <div>
+      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-sunken" role="img" aria-label={parts.map((p) => `${p.label}: ${p.n}`).join(', ')}>
+        {total > 0 && parts.filter((p) => p.n > 0).map((p) => <span key={p.label} className={`bar-fill h-full ${p.cls}`} style={{ flexGrow: p.n }} />)}
+      </div>
+      <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2">
+        {parts.map((p) => (
+          <li key={p.label} className="inline-flex items-center gap-1.5">
+            <span className={`h-2 w-2 rounded-full ${p.cls}`} aria-hidden />
+            {p.label} <span className="font-medium text-ink">{p.n}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/* ── Forms: label, control, hint and inline error wired together for screen readers ── */
+export function Field({ form, name, label, hint, optional, as: Control = 'input', action, children, ...props }) {
+  const error = form.errors[name];
+  return (
+    <div>
+      <label className="label" htmlFor={name}>
+        {label} {optional && <span className="font-normal text-ink-3">(optional)</span>}
+      </label>
+      <div className="relative">
+        <Control
+          id={name}
+          name={name}
+          className={`input ${error ? 'input-bad' : ''} ${action ? '!pr-10' : ''}`}
+          value={form.values[name]}
+          onChange={(e) => form.set(name, e.target.value)}
+          onBlur={() => form.blur(name)}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error || hint ? `${name}-help` : undefined}
+          {...props}
+        >
+          {children}
+        </Control>
+        {action}
+      </div>
+      {(error || hint) && (
+        <p id={`${name}-help`} key={error} className={`fade-in mt-1.5 text-xs ${error ? 'font-medium text-bad' : 'text-ink-3'}`}>{error || hint}</p>
+      )}
+    </div>
+  );
+}
+
+export function Spinner({ size = 16 }) {
+  return <LoaderCircle size={size} className="spin" aria-hidden />;
+}
+
+export function BusyButton({ busy, busyLabel, className = 'btn-primary', disabled, children, ...props }) {
+  return (
+    <button className={className} disabled={busy || disabled} aria-busy={busy} {...props}>
+      {busy ? <><Spinner /> {busyLabel}</> : children}
+    </button>
   );
 }
 
@@ -74,6 +171,26 @@ export function PageSkeleton({ rows = 3 }) {
   );
 }
 
+// Mirrors the course card grid.
+export function CardGridSkeleton({ cards = 3 }) {
+  return (
+    <div role="status" aria-label="Loading" className="fade-in">
+      <Skeleton className="mb-2 h-8 w-56" />
+      <Skeleton className="mb-8 h-4 w-80 max-w-full" />
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        {Array.from({ length: cards }, (_, i) => (
+          <div key={i} className="panel space-y-3 p-5">
+            <Skeleton className="h-4 w-16" />
+            <Skeleton className="h-6 w-3/4" />
+            <Skeleton className="h-4 w-1/2" />
+            <Skeleton className="!mt-8 h-2 w-full" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function ErrorMessage({ error }) {
   if (!error) return null;
   return (
@@ -95,10 +212,21 @@ export function EmptyState({ icon: Icon = FileQuestion, title, children, action 
   );
 }
 
-export function PageHeader({ title, subtitle, children }) {
+// `crumbs` is the trail above the title: [{ to, label }].
+export function PageHeader({ title, subtitle, crumbs, children }) {
   return (
     <div className="enter mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
       <div className="min-w-0">
+        {crumbs && (
+          <nav aria-label="Breadcrumb" className="mb-2 flex flex-wrap items-center gap-1 text-sm text-ink-3">
+            {crumbs.map((c) => (
+              <span key={c.to} className="inline-flex items-center gap-1">
+                <Link to={c.to} className="link">{c.label}</Link>
+                <ChevronRight size={14} aria-hidden />
+              </span>
+            ))}
+          </nav>
+        )}
         <h1 className="font-serif text-[1.85rem] font-semibold text-ink">{title}</h1>
         {subtitle && <p className="mt-1 max-w-xl text-ink-2">{subtitle}</p>}
       </div>
@@ -215,7 +343,7 @@ export function Modal({ open, onClose, title, children, wide = false }) {
   useEffect(() => {
     if (!mounted) return;
     const prev = document.activeElement;
-    ref.current?.querySelector('button, [href], input, textarea')?.focus();
+    ref.current?.querySelector('input, textarea, button, [href]')?.focus();
     const onKey = (e) => e.key === 'Escape' && close();
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
@@ -256,7 +384,7 @@ export function ConfirmDialog({ open, title, body, confirmLabel, danger, busy, o
       <div className="mt-6 flex justify-end gap-2">
         <button className="btn-secondary" onClick={onCancel} disabled={busy}>Cancel</button>
         <button className={danger ? 'btn-danger' : 'btn-primary'} onClick={onConfirm} disabled={busy}>
-          {busy ? 'Working…' : confirmLabel}
+          {busy ? <><Spinner /> Working…</> : confirmLabel}
         </button>
       </div>
     </Modal>

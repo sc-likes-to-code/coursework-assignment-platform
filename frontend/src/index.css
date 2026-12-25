@@ -156,6 +156,10 @@ a { text-underline-offset: 3px; }
   &:hover { border-color: var(--ink-3); }
   &:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 }
+@utility input-bad {
+  border-color: var(--bad);
+  &:focus { border-color: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 20%, transparent); }
+}
 @utility label { @apply mb-1.5 block text-sm font-medium text-ink; }
 @utility panel { @apply rounded-lg border border-line bg-surface; box-shadow: var(--shadow-soft); }
 @utility link { @apply font-medium text-accent underline decoration-transparent; transition: text-decoration-color 150ms; &:hover { text-decoration-color: currentColor; } }
@@ -177,6 +181,7 @@ a { text-underline-offset: 3px; }
   55% { opacity: 1; }
   100% { opacity: 1; transform: scale(1) rotate(-8deg); }
 }
+@keyframes spin { to { transform: rotate(360deg); } }
 @keyframes ripple { from { opacity: 0.5; transform: scale(0.9); } to { opacity: 0; transform: scale(1.5); } }
 
 .enter { animation: enter 300ms var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
@@ -197,6 +202,10 @@ a { text-underline-offset: 3px; }
 .seal-ring { stroke-dasharray: 1; animation: draw 500ms var(--ease-out) 150ms backwards; }
 .seal-check { stroke-dasharray: 1; animation: draw 300ms var(--ease-out) 450ms backwards; }
 .seal-ripple { animation: ripple 700ms var(--ease-out) 250ms both; }
+
+.spin { animation: spin 800ms linear infinite; }
+.check-disc { transform-origin: center; animation: pop-in 200ms var(--ease-out) backwards; }
+.check-tick { stroke-dasharray: 1; animation: draw 300ms var(--ease-out) 150ms backwards; }
 
 /* Theme switching: circular reveal via View Transitions, with a colour cross-fade fallback. */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }

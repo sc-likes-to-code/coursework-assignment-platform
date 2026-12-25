@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { useTheme } from '../context/ThemeContext';
 
 // Counts from 0 to `target` (easeOutCubic). Skips animation when reduced motion is on.
 export function useCountUp(target, duration = 700) {
@@ -26,28 +25,15 @@ export function useCountUp(target, duration = 700) {
   return value;
 }
 
-// Reads CSS custom properties (for chart libraries); re-reads when the theme changes.
-export function useCssVars(names) {
-  const { theme } = useTheme();
-  const read = () => Object.fromEntries(names.map((n) => [n, getComputedStyle(document.documentElement).getPropertyValue(`--${n}`).trim()]));
-  const [vars, setVars] = useState(read);
-  useEffect(() => {
-    setVars(read());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [theme]);
-  return vars;
-}
-
-// Relative due-date label + urgency for an assignment.
+// Relative due-date label + urgency for an assignment. Counts calendar days, not 24-hour blocks.
 export function dueInfo(dueDate, done) {
-  const ms = new Date(dueDate) - Date.now();
-  const days = Math.ceil(ms / 86400000);
   if (done) return { label: 'Completed', tone: 'ok' };
-  if (ms < 0) {
-    const ago = Math.max(1, Math.round(-ms / 86400000));
-    return { label: ago === 1 ? 'Overdue by 1 day' : `Overdue by ${ago} days`, tone: 'bad' };
-  }
-  if (days <= 1) return { label: 'Due today', tone: 'gold' };
-  if (days <= 3) return { label: `Due in ${days} days`, tone: 'gold' };
-  return { label: `Due in ${days} days`, tone: 'muted' };
+  const due = new Date(dueDate);
+  const now = new Date();
+  const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const days = Math.round((midnight(due) - midnight(now)) / 86400000);
+  if (due < now) return { label: days === 0 ? 'Was due today' : `Overdue by ${-days} day${days === -1 ? '' : 's'}`, tone: 'bad' };
+  if (days === 0) return { label: 'Due today', tone: 'gold' };
+  if (days === 1) return { label: 'Due tomorrow', tone: 'gold' };
+  return { label: `Due in ${days} days`, tone: days <= 3 ? 'gold' : 'muted' };
 }

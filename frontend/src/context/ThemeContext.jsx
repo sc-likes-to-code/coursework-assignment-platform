@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState } from 'react
 import { flushSync } from 'react-dom';
 
 const ThemeContext = createContext(null);
-const KEY = 'sga_theme';
+const KEY = 'coursework_theme';
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const apply = (t) => {
