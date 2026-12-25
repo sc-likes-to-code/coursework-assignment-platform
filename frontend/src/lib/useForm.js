@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 /**
  * Small form state with inline validation.
@@ -11,45 +11,51 @@ export function useForm(initial, rules = {}) {
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState(null);
   const [busy, setBusy] = useState(false);
+  // Always the newest values. Password managers can fill several fields before React re-renders.
+  const latest = useRef(initial);
 
   const check = (name, all) => rules[name]?.(all[name], all) || undefined;
+  const update = (patch) => {
+    latest.current = { ...latest.current, ...patch };
+    setValues(latest.current);
+  };
 
   const set = (name, value) => {
-    const next = { ...values, [name]: value };
-    setValues(next);
-    if (errors[name]) setErrors({ ...errors, [name]: check(name, next) });
+    update({ [name]: value });
+    setErrors((e) => (e[name] ? { ...e, [name]: check(name, latest.current) } : e));
   };
 
   const fill = (patch) => {
-    setValues({ ...values, ...patch });
+    update(patch);
     setErrors({});
     setFormError(null);
   };
 
   const blur = (name) => {
     // Leaving an untouched empty field isn't a mistake yet; submitting catches it.
-    if (values[name] !== '') setErrors((e) => ({ ...e, [name]: check(name, values) }));
+    if (latest.current[name] !== '') setErrors((e) => ({ ...e, [name]: check(name, latest.current) }));
   };
 
   const submit = (action) => async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
+    const current = latest.current;
     const showErrors = (found) => {
       setErrors(found);
       const first = Object.keys(found)[0];
       if (first) requestAnimationFrame(() => form.elements[first]?.focus?.());
     };
 
-    const found = Object.fromEntries(Object.keys(rules).map((n) => [n, check(n, values)]).filter(([, message]) => message));
+    const found = Object.fromEntries(Object.keys(rules).map((n) => [n, check(n, current)]).filter(([, message]) => message));
     setFormError(null);
     showErrors(found);
     if (Object.keys(found).length) return;
 
     setBusy(true);
     try {
-      await action(values);
+      await action(current);
     } catch (err) {
-      const fromApi = Object.fromEntries((err.details || []).filter((d) => d.path in values).map((d) => [d.path, d.message]));
+      const fromApi = Object.fromEntries((err.details || []).filter((d) => d.path in current).map((d) => [d.path, d.message]));
       if (Object.keys(fromApi).length) showErrors(fromApi);
       else setFormError(err);
     } finally {
