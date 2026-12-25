@@ -1,24 +1,20 @@
 const router = require('express').Router();
-const c = require('../controllers/assignmentController');
+const assignment = require('../controllers/assignmentController');
+const submission = require('../controllers/submissionController');
 const validate = require('../middleware/validate');
 const { requireRole } = require('../middleware/auth');
+const { idParam } = require('../utils/schemas');
 
 const student = requireRole('student');
-const admin = requireRole('admin');
-const withId = validate(c.idParam, 'params');
+const professor = requireRole('professor');
+const withId = validate(idParam, 'params');
 
-// Both roles
-router.get('/', c.list);
-router.get('/:id', withId, c.getOne);
+router.get('/:id', withId, assignment.getOne);
+router.put('/:id', professor, withId, validate(assignment.assignmentBody), assignment.update);
+router.delete('/:id', professor, withId, assignment.remove);
+router.get('/:id/submissions', professor, withId, validate(assignment.statusQuery, 'query'), assignment.submissions);
 
-// Admin (professor): manage assignments
-router.post('/', admin, validate(c.assignmentBody), c.create);
-router.put('/:id', admin, withId, validate(c.assignmentBody), c.update);
-router.delete('/:id', admin, withId, c.remove);
-
-// Student: two-step submission confirmation on behalf of a group
-router.post('/:id/submission/request', student, withId, validate(c.submissionBody), c.requestSubmission);
-router.post('/:id/submission/confirm', student, withId, validate(c.submissionBody), c.confirmSubmission);
-router.delete('/:id/submission', student, withId, validate(c.submissionBody), c.cancelSubmission);
+router.put('/:id/submission', student, withId, validate(submission.submitBody), submission.submit);
+router.post('/:id/submission/acknowledge', student, withId, submission.acknowledge);
 
 module.exports = router;
