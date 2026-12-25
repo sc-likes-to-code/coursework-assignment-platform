@@ -293,7 +293,7 @@ export function Segmented({ options, value, onChange, label }) {
 }
 
 export function Avatar({ name, size = 32 }) {
-  const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  const initials = name.replace(/^(dr|prof|mr|mrs|ms)\.?\s+/i, '').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   return (
     <span
       className="inline-flex shrink-0 items-center justify-center rounded-full bg-accent-soft font-medium text-accent"

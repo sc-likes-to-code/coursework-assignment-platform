@@ -2,6 +2,10 @@ import { Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
 import { GuestOnly, Home, RequireRole } from './components/RouteGuards';
 import { LoginPage, RegisterPage } from './pages/AuthPages';
+import ProfessorDashboard from './pages/professor/DashboardPage';
+import ProfessorCourse from './pages/professor/CoursePage';
+import ProfessorAssignment from './pages/professor/AssignmentPage';
+import { EditAssignmentPage, NewAssignmentPage } from './pages/professor/AssignmentFormPage';
 import StudentDashboard from './pages/student/DashboardPage';
 import StudentCourse from './pages/student/CoursePage';
 import StudentAssignment from './pages/student/AssignmentPage';
@@ -21,6 +25,16 @@ export default function App() {
           <Route path="courses/:id" element={<StudentCourse />} />
           <Route path="assignments/:id" element={<StudentAssignment />} />
           <Route path="groups" element={<StudentGroups />} />
+        </Route>
+      </Route>
+
+      <Route element={<RequireRole role="professor" />}>
+        <Route path="/professor" element={<Layout />}>
+          <Route index element={<ProfessorDashboard />} />
+          <Route path="courses/:id" element={<ProfessorCourse />} />
+          <Route path="courses/:id/assignments/new" element={<NewAssignmentPage />} />
+          <Route path="assignments/:id" element={<ProfessorAssignment />} />
+          <Route path="assignments/:id/edit" element={<EditAssignmentPage />} />
         </Route>
       </Route>
 

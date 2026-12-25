@@ -18,8 +18,9 @@ export default function Seal({ date, size = 132, animate = true }) {
         <defs>
           <path id={id} d="M60 60 m-38 0 a38 38 0 1 1 76 0 a38 38 0 1 1 -76 0" />
         </defs>
-        <text fontSize="7.4" fontWeight="700" letterSpacing="1.6" fill="currentColor" fontFamily="var(--font-sans)">
-          <textPath href={`#${id}`}>{text}</textPath>
+        <text fontSize="7.4" fontWeight="700" fill="currentColor" fontFamily="var(--font-sans)">
+          {/* textLength spreads any date format evenly around the ring (2π × 38) */}
+          <textPath href={`#${id}`} textLength="237" lengthAdjust="spacing">{text}</textPath>
         </text>
         <path className={animate ? 'seal-check' : ''} d="M48 61.5l8.5 8.5L73 52" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" pathLength="1" />
       </svg>
