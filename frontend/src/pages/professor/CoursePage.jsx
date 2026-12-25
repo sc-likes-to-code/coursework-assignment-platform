@@ -129,7 +129,7 @@ export default function CoursePage() {
   }, [id]);
 
   if (loading) return <PageSkeleton />;
-  if (!data) return <ErrorMessage error={error} />;
+  if (!data) return <ErrorMessage error={error} onRetry={reload} />;
   const { course, assignments, students, groups } = data;
 
   const copyCode = async () => {

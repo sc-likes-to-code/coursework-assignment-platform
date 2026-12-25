@@ -12,7 +12,7 @@ export default function GroupsPage() {
   });
 
   if (loading) return <CardGridSkeleton cards={2} />;
-  if (!data) return <ErrorMessage error={error} />;
+  if (!data) return <ErrorMessage error={error} onRetry={reload} />;
   const { groups, ungrouped } = data;
 
   return (

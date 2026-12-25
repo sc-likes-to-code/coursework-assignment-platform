@@ -98,7 +98,7 @@ export default function AssignmentPage() {
   const toast = useToast();
 
   if (loading) return <PageSkeleton rows={2} />;
-  if (!data) return <ErrorMessage error={error} />;
+  if (!data) return <ErrorMessage error={error} onRetry={reload} />;
   const { assignment, course, group, submission, permissions } = data;
   const isGroup = assignment.submissionType === 'group';
   const status = submission?.status ?? 'not_submitted';

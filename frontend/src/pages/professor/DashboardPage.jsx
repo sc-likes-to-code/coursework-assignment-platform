@@ -64,10 +64,10 @@ function CreateCourse({ onClose }) {
 }
 
 export default function DashboardPage() {
-  const { data, error, loading } = useAsync(() => api.get('/courses'));
+  const { data, error, loading, reload } = useAsync(() => api.get('/courses'));
   const [creating, setCreating] = useState(false);
   if (loading) return <CardGridSkeleton />;
-  if (!data) return <ErrorMessage error={error} />;
+  if (!data) return <ErrorMessage error={error} onRetry={reload} />;
 
   const { courses } = data;
   const sum = (key) => courses.reduce((n, c) => n + c[key], 0);

@@ -73,9 +73,9 @@ function AssignmentForm({ course, assignment }) {
 
 export function NewAssignmentPage() {
   const { id } = useParams();
-  const { data, error, loading } = useAsync(() => api.get(`/courses/${id}`), [id]);
+  const { data, error, loading, reload } = useAsync(() => api.get(`/courses/${id}`), [id]);
   if (loading) return <PageSkeleton rows={2} />;
-  if (!data) return <ErrorMessage error={error} />;
+  if (!data) return <ErrorMessage error={error} onRetry={reload} />;
   return (
     <>
       <PageHeader crumbs={[{ to: '/professor', label: 'My courses' }, { to: `/professor/courses/${id}`, label: data.course.title }]} title="New assignment" />
@@ -86,9 +86,9 @@ export function NewAssignmentPage() {
 
 export function EditAssignmentPage() {
   const { id } = useParams();
-  const { data, error, loading } = useAsync(() => api.get(`/assignments/${id}`), [id]);
+  const { data, error, loading, reload } = useAsync(() => api.get(`/assignments/${id}`), [id]);
   if (loading) return <PageSkeleton rows={2} />;
-  if (!data) return <ErrorMessage error={error} />;
+  if (!data) return <ErrorMessage error={error} onRetry={reload} />;
   return (
     <>
       <PageHeader crumbs={[{ to: `/professor/courses/${data.course.id}`, label: data.course.title }, { to: `/professor/assignments/${id}`, label: data.assignment.title }]} title="Edit assignment" />

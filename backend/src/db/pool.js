@@ -7,6 +7,10 @@ const pool = new Pool({
   max: env.nodeEnv === 'production' ? 5 : 10, // small pool: serverless-friendly
 });
 
+// Hosted Postgres closes idle connections. Without a listener that would crash the process;
+// the pool drops the dead client and opens a new one on the next query.
+pool.on('error', (err) => console.error('Idle database client error:', err.message));
+
 // Runs `fn(client)` in a transaction: commits on success, rolls back on any error.
 async function withTransaction(fn) {
   const client = await pool.connect();

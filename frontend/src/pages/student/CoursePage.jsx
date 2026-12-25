@@ -48,7 +48,7 @@ export default function CoursePage() {
   const [filter, setFilter] = useState('all');
 
   if (loading) return <PageSkeleton />;
-  if (!data) return <ErrorMessage error={error} />;
+  if (!data) return <ErrorMessage error={error} onRetry={reload} />;
   const { course, assignments, group } = data;
   const done = assignments.filter((a) => a.status === 'acknowledged');
   const todo = assignments.filter((a) => a.status !== 'acknowledged');

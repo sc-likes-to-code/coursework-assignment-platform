@@ -15,7 +15,7 @@ const FILTERS = [
 
 function Submissions({ assignment }) {
   const [filter, setFilter] = useState('all');
-  const { data, error, loading } = useAsync(
+  const { data, error, loading, reload } = useAsync(
     () => api.get(`/assignments/${assignment.id}/submissions${filter === 'all' ? '' : `?status=${filter}`}`),
     [assignment.id, filter],
     { refreshMs: 30_000 },
@@ -25,7 +25,7 @@ function Submissions({ assignment }) {
   useEffect(() => { if (data) setCounts(data.counts); }, [data]);
 
   const isGroup = assignment.submissionType === 'group';
-  if (!data && error) return <ErrorMessage error={error} />;
+  if (!data && error) return <ErrorMessage error={error} onRetry={reload} />;
   if (!counts) return <PageSkeleton rows={2} />;
 
   return (
@@ -83,9 +83,9 @@ function Submissions({ assignment }) {
 
 export default function AssignmentPage() {
   const { id } = useParams();
-  const { data, error, loading } = useAsync(() => api.get(`/assignments/${id}`), [id]);
+  const { data, error, loading, reload } = useAsync(() => api.get(`/assignments/${id}`), [id]);
   if (loading) return <PageSkeleton rows={2} />;
-  if (!data) return <ErrorMessage error={error} />;
+  if (!data) return <ErrorMessage error={error} onRetry={reload} />;
   const { assignment, course } = data;
 
   return (

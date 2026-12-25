@@ -73,11 +73,11 @@ function JoinCourse({ onClose }) {
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const { data, error, loading } = useAsync(() => api.get('/courses'));
+  const { data, error, loading, reload } = useAsync(() => api.get('/courses'));
   const [joining, setJoining] = useState(false);
 
   if (loading) return <CardGridSkeleton />;
-  if (!data) return <ErrorMessage error={error} />;
+  if (!data) return <ErrorMessage error={error} onRetry={reload} />;
   const { courses } = data;
   const open = courses.reduce((n, c) => n + c.total - c.acknowledged, 0);
   const joinButton = <button className="btn-primary" onClick={() => setJoining(true)}><Plus size={16} aria-hidden /> Join a course</button>;

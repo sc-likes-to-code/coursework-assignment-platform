@@ -191,12 +191,14 @@ export function CardGridSkeleton({ cards = 3 }) {
   );
 }
 
-export function ErrorMessage({ error }) {
+// With `onRetry` it stands in for content that failed to load.
+export function ErrorMessage({ error, onRetry }) {
   if (!error) return null;
   return (
     <div role="alert" key={error.message} className="shake flex items-start gap-2.5 rounded-md border border-bad/30 bg-bad-soft px-3.5 py-2.5 text-sm text-bad">
       <AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden />
-      <span>{error.message || String(error)}</span>
+      <span className="flex-1">{error.message || String(error)}</span>
+      {onRetry && <button type="button" className="shrink-0 font-medium underline underline-offset-2" onClick={onRetry}>Try again</button>}
     </div>
   );
 }

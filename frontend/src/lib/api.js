@@ -1,4 +1,5 @@
 const BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
+const TIMEOUT_MS = 15_000;
 const TOKEN_KEY = 'coursework_token';
 
 export const tokenStore = {
@@ -26,8 +27,9 @@ async function request(method, path, body) {
 
   let res;
   try {
-    res = await fetch(`${BASE}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-  } catch {
+    res = await fetch(`${BASE}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS) });
+  } catch (err) {
+    if (err.name === 'TimeoutError') throw new ApiError(0, 'The server is taking too long to respond. Please try again.');
     throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.');
   }
 
