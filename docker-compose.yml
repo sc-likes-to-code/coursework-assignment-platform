@@ -1,20 +1,20 @@
 # Full local stack:  docker compose up --build
 #   web  -> http://localhost:8080  (React, nginx; proxies /api to the API)
 #   api  -> http://localhost:4000
-#   db   -> localhost:5433 (Postgres 16)
+#   db   -> localhost:5434 (Postgres 16)
 services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: sga
-      POSTGRES_PASSWORD: sga
-      POSTGRES_DB: sga
+      POSTGRES_USER: coursework
+      POSTGRES_PASSWORD: coursework
+      POSTGRES_DB: coursework
     ports:
-      - "5433:5432"
+      - "5434:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sga"]
+      test: ["CMD-SHELL", "pg_isready -U coursework"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -23,17 +23,15 @@ services:
     build: ./backend
     environment:
       PORT: 4000
-      DATABASE_URL: postgres://sga:sga@db:5432/sga
+      DATABASE_URL: postgres://coursework:coursework@db:5432/coursework
       JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-please}
       CORS_ORIGIN: http://localhost:8080
-      ADMIN_EMAIL: ${ADMIN_EMAIL:-professor@example.com}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-ChangeMe123!}
     depends_on:
       db:
         condition: service_healthy
     ports:
       - "4000:4000"
-    # Apply the schema, ensure the professor account exists, then start the server.
+    # Apply the schema, load the demo data once, then start the server.
     command: sh -c "node src/db/migrate.js && node src/db/seed.js && node src/server.js"
 
   web:
