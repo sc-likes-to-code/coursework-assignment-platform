@@ -1,14 +1,14 @@
 {
-  "name": "sga-backend",
-  "version": "1.0.0",
-  "description": "API for the Student, Group & Assignment Management System",
+  "name": "coursework-backend",
+  "version": "2.0.0",
+  "description": "Coursework API: courses, groups, assignments and submissions",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "migrate": "node src/db/migrate.js",
     "seed": "node src/db/seed.js",
-    "test": "node --test --test-concurrency=1 tests/**/*.test.js"
+    "test": "node --test \"tests/*.test.js\""
   },
   "author": "",
   "license": "MIT",
