@@ -1,4 +1,4 @@
-﻿<div align="center">
+<div align="center">
 
 <img src="frontend/public/favicon.svg" alt="Coursework logo" width="72" height="72">
 

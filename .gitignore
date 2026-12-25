@@ -1,4 +1,4 @@
-﻿node_modules/
+node_modules/
 .env
 dist/
 build/
@@ -8,3 +8,5 @@ build/
 
 demo-video/
 submission/
+
+.playwright-mcp/
