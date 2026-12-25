@@ -1,119 +1,89 @@
 const { z } = require('zod');
 const db = require('../db/pool');
+const { email, uuid } = require('../utils/schemas');
 const { HttpError, asyncHandler } = require('../utils/httpError');
-const { groupProgress } = require('../services/progressService');
+const { getCourse } = require('../services/access');
+const { groupById, groupsForStudent } = require('../services/groups');
 
-const createSchema = z.object({ name: z.string().trim().min(2).max(100) });
+const createBody = z.object({ name: z.string().trim().min(2, 'Enter a group name').max(100) });
+const memberBody = z.object({ email });
+const leaderBody = z.object({ studentId: uuid });
+const memberParams = z.object({ id: uuid, studentId: uuid });
 
-// Add by email OR student id.
-const addMemberSchema = z
-  .object({
-    email: z.string().trim().toLowerCase().email().optional(),
-    studentId: z.string().uuid().optional(),
-  })
-  .refine((v) => v.email || v.studentId, { message: 'Provide an email or studentId' });
+const listMine = asyncHandler(async (req, res) => res.json({ groups: await groupsForStudent(req.user.id) }));
 
-const idParam = z.object({ id: z.string().uuid() });
-const memberParams = z.object({ id: z.string().uuid(), userId: z.string().uuid() });
-
-async function requireMember(groupId, userId) {
-  const { rows } = await db.query('SELECT 1 FROM group_members WHERE group_id = $1 AND user_id = $2', [groupId, userId]);
-  if (!rows[0]) throw new HttpError(403, 'You are not a member of this group');
-}
-
-async function loadGroup(groupId) {
-  const { rows } = await db.query(
-    `SELECT g.id, g.name, g.created_by AS "createdBy", g.created_at AS "createdAt",
-            COALESCE(json_agg(json_build_object('id', u.id, 'name', u.name, 'email', u.email)
-                              ORDER BY gm.joined_at) FILTER (WHERE u.id IS NOT NULL), '[]') AS members
-       FROM groups g
-       LEFT JOIN group_members gm ON gm.group_id = g.id
-       LEFT JOIN users u ON u.id = gm.user_id
-      WHERE g.id = $1
-      GROUP BY g.id`,
-    [groupId],
-  );
-  if (!rows[0]) throw new HttpError(404, 'Group not found');
-  return rows[0];
-}
-
+// Whoever creates the group leads it.
 const create = asyncHandler(async (req, res) => {
-  const client = await db.pool.connect();
-  let groupId;
+  const course = await getCourse(req.params.id, req.user);
   try {
-    await client.query('BEGIN');
-    const g = await client.query('INSERT INTO groups (name, created_by) VALUES ($1, $2) RETURNING id', [
-      req.body.name,
-      req.user.id,
-    ]);
-    groupId = g.rows[0].id;
-    await client.query('INSERT INTO group_members (group_id, user_id) VALUES ($1, $2)', [groupId, req.user.id]);
-    await client.query('COMMIT');
+    const id = await db.withTransaction(async (client) => {
+      const { rows } = await client.query('INSERT INTO groups (course_id, name, leader_id) VALUES ($1,$2,$3) RETURNING id', [
+        course.id, req.body.name, req.user.id,
+      ]);
+      await client.query('INSERT INTO group_members (group_id, course_id, student_id) VALUES ($1,$2,$3)', [rows[0].id, course.id, req.user.id]);
+      return rows[0].id;
+    });
+    res.status(201).json({ group: await groupById(id) });
   } catch (err) {
-    await client.query('ROLLBACK');
-    if (err.code === '23505') throw new HttpError(409, 'A group with this name already exists');
-    throw err;
-  } finally {
-    client.release();
+    if (err.code !== '23505') throw err;
+    throw new HttpError(409, err.constraint === 'groups_course_name_uq'
+      ? 'This course already has a group with that name'
+      : 'You are already in a group for this course');
   }
-  const group = await loadGroup(groupId);
-  res.status(201).json({ group: { ...group, progress: await groupProgress(groupId) } });
 });
 
-const listMine = asyncHandler(async (req, res) => {
-  const { rows } = await db.query('SELECT group_id FROM group_members WHERE user_id = $1 ORDER BY joined_at', [req.user.id]);
-  const groups = await Promise.all(
-    rows.map(async ({ group_id }) => ({ ...(await loadGroup(group_id)), progress: await groupProgress(group_id) })),
-  );
-  res.json({ groups });
-});
-
-const getOne = asyncHandler(async (req, res) => {
-  await requireMember(req.params.id, req.user.id);
-  const group = await loadGroup(req.params.id);
-  res.json({ group: { ...group, progress: await groupProgress(group.id) } });
-});
+// Locks the group, checks the caller belongs to it, then runs the change.
+const changeGroup = (groupId, userId, { leaderOnly = false, membership = true }, fn) =>
+  db.withTransaction(async (client) => {
+    await client.query('SELECT 1 FROM groups WHERE id = $1 FOR UPDATE', [groupId]);
+    const group = await groupById(groupId, client);
+    if (!group || !group.members.some((m) => m.id === userId)) throw new HttpError(404, 'Group not found');
+    if (leaderOnly && group.leaderId !== userId) throw new HttpError(403, 'Only the group leader can do this');
+    if (membership && group.locked) throw new HttpError(409, 'Members are locked because this group has already submitted work');
+    await fn(client, group);
+  });
 
 const addMember = asyncHandler(async (req, res) => {
-  const groupId = req.params.id;
-  await requireMember(groupId, req.user.id);
-
-  const { email, studentId } = req.body;
-  const { rows } = await db.query(
-    `SELECT id, role FROM users WHERE ${studentId ? 'id = $1' : 'lower(email) = $1'}`,
-    [studentId || email],
-  );
-  const target = rows[0];
-  if (!target) throw new HttpError(404, 'No student found with that email or ID');
-  if (target.role !== 'student') throw new HttpError(400, 'Only students can be added to groups');
-
-  const result = await db.query(
-    'INSERT INTO group_members (group_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
-    [groupId, target.id],
-  );
-  if (result.rowCount === 0) throw new HttpError(409, 'Student is already in this group');
-  res.status(201).json({ group: await loadGroup(groupId) });
+  try {
+    await changeGroup(req.params.id, req.user.id, { leaderOnly: true }, async (client, group) => {
+      const { rows } = await client.query(
+        `SELECT u.id FROM users u JOIN enrollments e ON e.student_id = u.id AND e.course_id = $2 WHERE lower(u.email) = $1`,
+        [req.body.email, group.courseId],
+      );
+      if (!rows[0]) throw new HttpError(404, `No student in ${group.courseCode} has that email. They need to join the course first.`);
+      await client.query('INSERT INTO group_members (group_id, course_id, student_id) VALUES ($1,$2,$3)', [group.id, group.courseId, rows[0].id]);
+    });
+  } catch (err) {
+    if (err.code === '23505') throw new HttpError(409, 'That student is already in a group for this course');
+    throw err;
+  }
+  res.status(201).json({ group: await groupById(req.params.id) });
 });
 
-// The group creator can remove anyone; any member can remove themself (leave).
+// The leader removes others; anyone else can leave. A leader leaves by handing over first, or by being the last one out.
 const removeMember = asyncHandler(async (req, res) => {
-  const { id: groupId, userId } = req.params;
-  await requireMember(groupId, req.user.id);
-  const group = await loadGroup(groupId);
-  if (userId !== req.user.id && group.createdBy !== req.user.id) {
-    throw new HttpError(403, 'Only the group creator can remove other members');
-  }
-  if (userId === group.createdBy && group.members.length > 1) {
-    throw new HttpError(400, 'The creator cannot leave while other members remain');
-  }
-  const result = await db.query('DELETE FROM group_members WHERE group_id = $1 AND user_id = $2', [groupId, userId]);
-  if (result.rowCount === 0) throw new HttpError(404, 'That student is not in this group');
-  // A group with no members is deleted (cascades submissions).
-  await db.query(
-    'DELETE FROM groups WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM group_members WHERE group_id = $1)',
-    [groupId],
-  );
+  const { id, studentId } = req.params;
+  await changeGroup(id, req.user.id, {}, async (client, group) => {
+    if (studentId !== req.user.id && group.leaderId !== req.user.id) throw new HttpError(403, 'Only the group leader can remove members');
+    if (!group.members.some((m) => m.id === studentId)) throw new HttpError(404, 'That student is not in this group');
+    if (studentId === group.leaderId) {
+      if (group.members.length > 1) throw new HttpError(409, 'Make someone else the leader before you leave');
+      await client.query('DELETE FROM groups WHERE id = $1', [id]);
+      return;
+    }
+    await client.query('DELETE FROM group_members WHERE group_id = $1 AND student_id = $2', [id, studentId]);
+  });
   res.status(204).end();
 });
 
-module.exports = { createSchema, addMemberSchema, idParam, memberParams, create, listMine, getOne, addMember, removeMember, requireMember };
+// Allowed even after members lock, so a group is never stuck without someone who can acknowledge.
+const changeLeader = asyncHandler(async (req, res) => {
+  const { studentId } = req.body;
+  await changeGroup(req.params.id, req.user.id, { leaderOnly: true, membership: false }, async (client, group) => {
+    if (!group.members.some((m) => m.id === studentId)) throw new HttpError(404, 'That student is not in this group');
+    await client.query('UPDATE groups SET leader_id = $2 WHERE id = $1', [group.id, studentId]);
+  });
+  res.json({ group: await groupById(req.params.id) });
+});
+
+module.exports = { createBody, memberBody, leaderBody, memberParams, listMine, create, addMember, removeMember, changeLeader };
